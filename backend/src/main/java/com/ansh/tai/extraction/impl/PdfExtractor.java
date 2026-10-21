@@ -45,6 +45,7 @@ public class PdfExtractor implements DocumentExtractor {
                 allGfx.add(g);
                 g.imageKeys().forEach(k -> pagesPerImage.merge(k, 1, Integer::sum));
             }
+            int baselineShapes = allGfx.stream().mapToInt(PageGraphics::shapes).min().orElse(0);
             Set<String> templateImages = pagesPerImage.entrySet().stream()
                     .filter(e -> pageCount >= 3 && e.getValue() > pageCount / 2)
                     .map(Map.Entry::getKey)
@@ -57,10 +58,13 @@ public class PdfExtractor implements DocumentExtractor {
 
                 PageGraphics gfx = allGfx.get(i);
                 long contentImages = gfx.imageKeys().stream().filter(k -> !templateImages.contains(k)).count();
-                boolean visual = contentImages > 0 || gfx.shapes() > 15 || text.isEmpty();
+                int extraShapes = gfx.shapes() - baselineShapes;
+                boolean visual = contentImages > 0
+                        || extraShapes >= 4
+                        || gfx.shapes() > 15
+                        || text.length() < 100;
                 BufferedImage img = renderer.renderImageWithDPI(i, 110, ImageType.RGB);
                 boolean hasMath = text.codePoints().anyMatch(c -> c >= 0x1D400 && c <= 0x1D7FF);
-
                 pages.add(new ExtractedPage(i + 1, null, text, List.of(), null, visual || hasMath, ImageUtils.toPng(img), hasMath, List.of()));
             }
         }

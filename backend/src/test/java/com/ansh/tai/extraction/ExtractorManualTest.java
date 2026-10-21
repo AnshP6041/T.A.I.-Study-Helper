@@ -20,7 +20,7 @@ class ExtractorManualTest {
 
     @Test
     void extractPdf() throws IOException {
-        run(new PdfExtractor(), SAMPLES.resolve("Lecture Notes Sep 9 v2 - Tagged.pdf"));
+        run(new PdfExtractor(), SAMPLES.resolve("Week9-mdp.pdf"));
     }
 
     @Test
