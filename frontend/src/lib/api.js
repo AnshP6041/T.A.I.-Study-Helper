@@ -19,6 +19,38 @@ const documentResponseDtoToDocument = (dto) => {
     }
 }
 
+const conversationResponseDtoToConversation = (dto) => {
+    return {
+        id: dto.id,
+        courseId: dto.courseId,
+        title: dto.title,
+        createdAt: dto.createdAt,
+        updatedAt: dto.updatedAt,
+    }
+}
+
+const messageResponseDtoToMessage = (dto) => {
+    return {
+        id: dto.id,
+        conversationId: dto.conversationId,
+        role: dto.role,
+        content: dto.content,
+        documentIds: dto.documentIds ?? [],
+        createdAt: dto.createdAt,
+    };
+}
+
+const getMessage = async (res) => {
+    try {
+        const errorRes = await res.json();
+        return errorRes.error;
+    } catch {
+        return `Request error, is backend running?: ${res.status} ${res.statusText}`
+    }
+};
+
+//Courses
+
 export const createCourse = async(req) => {
     const res = await fetch("/api/v1/courses", {
         method: "POST",
@@ -29,14 +61,7 @@ export const createCourse = async(req) => {
     });
 
     if(!res.ok) {
-        let message;
-        try {
-            const errorRes = await res.json();
-            message = errorRes.error;
-        } catch {
-            message = `Request error, is backend running?: ${res.status} ${res.statusText}`
-        }
-        throw new Error(message);
+        throw new Error(await getMessage(res));
     }
 
     return courseResponseDtoToCourse(await res.json());
@@ -51,14 +76,7 @@ export const listCourses = async() => {
     });
 
     if(!res.ok) {
-        let message;
-        try {
-            const errorRes = await res.json();
-            message = errorRes.error;
-        } catch {
-            message = `Request error, is backend running?: ${res.status} ${res.statusText}`
-        }
-        throw new Error(message);
+        throw new Error(await getMessage(res));
     }
     const dtos = await res.json();
     return dtos.map((dto) => courseResponseDtoToCourse(dto));
@@ -75,14 +93,7 @@ export const updateCourse = async(
         body: JSON.stringify(req)
     });
     if(!res.ok) {
-        let message;
-        try {
-            const errorRes = await res.json();
-            message = errorRes.error;
-        } catch {
-            message = `Request error, is backend running?: ${res.status} ${res.statusText}`
-        }
-        throw new Error(message);
+        throw new Error(await getMessage(res));
     }
     return courseResponseDtoToCourse(await res.json());
 }
@@ -97,16 +108,11 @@ export const deleteCourse = async(
         }
     });
     if(!res.ok) {
-        let message;
-        try {
-            const errorRes = await res.json();
-            message = errorRes.error;
-        } catch {
-            message = `Request error, is backend running?: ${res.status} ${res.statusText}`
-        }
-        throw new Error(message);
+        throw new Error(await getMessage(res));
     }
 }
+
+//Documents
 
 export const createDocument = async (req) => {
     const formData = new FormData();
@@ -151,14 +157,7 @@ export const listDocuments = async(courseId) => {
     });
 
     if(!res.ok) {
-        let message;
-        try {
-            const errorRes = await res.json();
-            message = errorRes.error;
-        } catch {
-            message = `Request error, is backend running?: ${res.status} ${res.statusText}`
-        }
-        throw new Error(message);
+        throw new Error(await getMessage(res));
     }
     const dtos = await res.json();
     return dtos.map((dto) => documentResponseDtoToDocument(dto));
@@ -172,13 +171,87 @@ export const deleteDocument = async(id) => {
         }
     });
     if(!res.ok) {
-        let message;
-        try {
-            const errorRes = await res.json();
-            message = errorRes.error;
-        } catch {
-            message = `Request error, is backend running?: ${res.status} ${res.statusText}`
-        }
-        throw new Error(message);
+        throw new Error(await getMessage(res));
     }
+}
+
+//Conversations
+
+export const listConversations = async(courseId) => {
+    const res = await fetch(`/api/v1/courses/${courseId}/conversations`, {
+        method: "GET",
+    });
+    if(!res.ok) {
+        throw new Error(await getMessage(res));
+    }
+    const dtos = await res.json()
+    return dtos.map((dto) => conversationResponseDtoToConversation(dto));
+}
+
+export const createConversation = async(courseId, title) => {
+    const res = await fetch(`/api/v1/courses/${courseId}/conversations`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ title })
+    });
+    if(!res.ok) {
+        throw new Error(await getMessage(res));
+    }
+    return conversationResponseDtoToConversation(await res.json());
+}
+
+export const renameConversation = async(id, title) => {
+    const res = await fetch(`/api/v1/conversations/${id}`, {
+        method: "PATCH",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ title })
+    });
+    if(!res.ok) {
+        throw new Error(await getMessage(res));
+    }
+    return conversationResponseDtoToConversation(await res.json());
+}
+
+export const deleteConversation = async(id) => {
+    const res = await fetch(`/api/v1/conversations/${id}`, {
+        method: "DELETE",
+    });
+    if(!res.ok) {
+        throw new Error(await getMessage(res));
+    }
+}
+
+//Messages
+
+export const listMessages = async(convoId) => {
+    const res = await fetch(`/api/v1/conversations/${convoId}/messages`, {
+        method: "GET",
+    });
+    if(!res.ok) {
+        throw new Error(await getMessage(res));
+    }
+    const dtos = await res.json()
+    return dtos.map((dto) => messageResponseDtoToMessage(dto));
+}
+
+export const sendMessage = async(convoId, content) => {
+    const res = await fetch(`/api/v1/conversations/${convoId}/messages`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ content })
+    });
+    if(!res.ok) {
+        throw new Error(await getMessage(res));
+    }
+    const dto = await res.json();
+    return {
+        userMessage: messageResponseToMessage(dto.userMessage),
+        assistantMessage: messageResponseToMessage(dto.assistantMessage),
+    };
 }

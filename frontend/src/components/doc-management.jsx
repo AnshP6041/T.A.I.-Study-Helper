@@ -1,24 +1,20 @@
 import { PDFViewer } from '@embedpdf/react-pdf-viewer';
+import { ArrowLeft } from "lucide-react";
 import { useDocuments } from "@/providers/document-provider";
+import { useViewer } from "@/providers/viewer-provider";
 import { useState, useRef, useEffect} from "react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 
 export default function DocManagement() {
-    const viewerRef = useRef(null);
     const uploadingRef = useRef(false);
-    const pendingOpenRef = useRef(new Set());
     const { courseId } = useParams();
+    const navigate = useNavigate();
 
-    const loadAllDocs = async () => {
-        for (const doc of documents) {
-            await addDocToTab(doc);
-        }
-    };
-    const unloadAllDocs = async () => {
-        for (const doc of [...inTabDocuments]) {
-            await closeTab(doc.id);
-        }
-    };
+    const { viewerRef, inTabDocuments,
+        addDocToTab, closeTab, changeActiveTab,
+        loadAllDocs, unloadAllDocs, openDocuments,
+        err, setErr, setViewerReady } = useViewer();
+
     const loadAllDocsRef = useRef(loadAllDocs);
     loadAllDocsRef.current = loadAllDocs;
     const unloadAllDocsRef = useRef(unloadAllDocs);
@@ -26,7 +22,6 @@ export default function DocManagement() {
 
     const {
         documents,
-        selectDocument,
         selectedDocument,
         loading,
         error,
@@ -36,9 +31,7 @@ export default function DocManagement() {
     } = useDocuments();
 
 
-    const [inTabDocuments, setInTabDocuments] = useState([]);
     const [showDocumentPicker, setShowDocumentPicker] = useState(false);
-    const [err, setErr] = useState();
 
     useEffect(() => {
         if (!err) return;
@@ -46,13 +39,9 @@ export default function DocManagement() {
         return () => clearTimeout(timer);
     }, [err]);
 
-    const getDocumentManager = async () => {
-        const registry = await viewerRef.current?.registry;
-        if (!registry) return null;
-
-        return registry
-            .getPlugin("document-manager")
-            .provides();
+    const openFromPicker = async (doc) => {
+        await addDocToTab(doc);
+        setShowDocumentPicker(false);
     };
 
     const openCustomFile = async () => {
@@ -104,6 +93,7 @@ export default function DocManagement() {
 
     const setupCustomOpenFile = async (registry) => {
         if (!registry) return;
+        setViewerReady(true);
 
         const commands = registry.getPlugin('commands').provides();
         const ui = registry.getPlugin("ui").provides();
@@ -187,89 +177,6 @@ export default function DocManagement() {
         }
     };
 
-    const addDocToTab = async (doc) => {
-        const docMan = await getDocumentManager();
-        if(!docMan) return;
-
-        if (inTabDocuments.some((d) => d.id === doc.id)) {
-            await docMan.setActiveDocument(doc.id);
-            selectDocument(doc.id);
-            setShowDocumentPicker(false);
-            return;
-        }
-        if (!doc.previewUrl) {
-            pendingOpenRef.current.add(doc.id);
-            setErr("This presentation is still being converted. It will open once converted.");
-            return;
-        }
-
-        await docMan.openDocumentUrl({
-            url: doc.previewUrl,
-            documentId: doc.id,
-            autoActivate: true,
-        });
-        setInTabDocuments((current) => [...current, doc]);
-        selectDocument(doc.id);
-        setShowDocumentPicker(false);
-    };
-
-    useEffect(() => {
-        for (const id of [...pendingOpenRef.current]) {
-            const doc = documents.find((d) => d.id === id);
-
-            if (!doc) {
-                pendingOpenRef.current.delete(id);
-            } else if (doc.previewUrl) {
-                pendingOpenRef.current.delete(id);
-                addDocToTab(doc);
-            } else if (doc.status === "FAILED") {
-                pendingOpenRef.current.delete(id);
-                setErr(`Couldn't convert "${doc.fileName}". Try uploading it again.`);
-            }
-        }
-    }, [documents]);
-
-    const closeTab = async(docId) => {
-        const docMan = await getDocumentManager();
-
-        if(!docMan) return;
-
-        const doc = inTabDocuments.find((d) => d.id === docId);
-        if (!doc) return;
-        await docMan.closeDocument(docId);
-
-        setInTabDocuments((current) =>
-            current.filter(
-                (d) => d.id !== docId
-            )
-        );
-
-        if(selectedDocument?.id === docId){
-            const remaining = inTabDocuments.filter(
-                (d) => d.id !== docId
-            );
-
-            const nextDoc = remaining.length > 0 ? remaining[remaining.length - 1]
-                : null;
-
-            if(nextDoc) {
-                await docMan.setActiveDocument(nextDoc.id);
-                selectDocument(nextDoc.id);
-            } else {
-                selectDocument(undefined);
-            }
-
-        }
-    };
-
-    const changeActiveTab = async(docId) => {
-        const docMan = await getDocumentManager();
-        if(!docMan) return;
-
-        const doc = inTabDocuments.find((d) => d.id === docId);
-        await docMan.setActiveDocument(docId);
-        selectDocument(docId);
-    };
 
     const handleDelete = async(docId) => {
         await deleteDocument(docId);
@@ -283,7 +190,14 @@ export default function DocManagement() {
     return (
         <div className="relative h-full w-full flex flex-col">
             <div className="h-12 shrink-0 border-b flex items-stretch">
-                <div className="flex-1 flex overflow-x-auto">
+                <button
+                    type="button"
+                    onClick={() => navigate("/courses")}
+                    title="Back to dashboard"
+                    className="w-12 shrink-0 border-r flex items-center justify-center hover:bg-red-200 bg-blue-100">
+                    <ArrowLeft className="size-4" />
+                </button>
+                <div className="flex-1 flex overflow-x-auto bg-blue-50">
                     {inTabDocuments.map((doc) => (
                         <div
                             key={doc.id}
@@ -312,7 +226,7 @@ export default function DocManagement() {
                     onClick={() =>
                         setShowDocumentPicker(!showDocumentPicker)
                     }
-                    className="w-12 shrink-0 border-l border-r hover:bg-gray-100">
+                    className="w-12 shrink-0 border-l border-r hover:bg-gray-100 bg-blue-100">
                     {showDocumentPicker ? '-' : '+'}
                 </button>
             </div>
@@ -360,11 +274,11 @@ export default function DocManagement() {
                             return (
                                 <div
                                     key={doc.id}
-                                    className="flex items-center border-b last:border-b-0">
+                                    className="flex items-stretch border-b last:border-b-0">
                                     <button
                                         type="button"
                                         onClick={() =>
-                                            addDocToTab(doc)
+                                            openFromPicker(doc)
                                         }
                                         className="flex-1 text-left px-3 py-3 hover:bg-gray-100">
                                         <div>
@@ -442,28 +356,28 @@ export default function DocManagement() {
                                     <button
                                         type="button"
                                         onClick={() => setShowDocumentPicker(true)}
-                                        className="rounded-lg border px-4 py-2 hover:bg-gray-100"
+                                        className="rounded-lg border px-4 py-2 bg-blue-100 hover:bg-gray-100"
                                     >
                                         Choose Document
                                     </button>
                                     <button
                                         type="button"
                                         onClick={loadAllDocs}
-                                        className="rounded-lg border px-4 py-2 hover:bg-gray-100"
+                                        className="rounded-lg border px-4 py-2 bg-blue-100 hover:bg-gray-100"
                                     >
                                         Load All
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => alert('Will load recommended docs from AI once set up!')}
-                                        className="rounded-lg border px-4 py-2 hover:bg-gray-100"
+                                        className="rounded-lg border px-4 py-2 bg-blue-100 hover:bg-gray-100"
                                     >
                                         Load Recommended
                                     </button>
                                     <button
                                         type="button"
                                         onClick={openCustomFile}
-                                        className="rounded-lg border px-4 py-2 hover:bg-gray-100"
+                                        className="rounded-lg border px-4 py-2 bg-blue-100 hover:bg-gray-100"
                                     >
                                         Upload New
                                     </button>
