@@ -1,5 +1,6 @@
 package com.ansh.tai.repository.impl;
 
+import com.ansh.tai.domain.ChunkHit;
 import com.ansh.tai.domain.extraction.DocumentChunk;
 import com.ansh.tai.repository.DocumentChunkRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -68,6 +69,54 @@ public class JdbcDocumentChunkRepository implements DocumentChunkRepository {
         return matched >= minShareOfChunks * total
                 ? Optional.of((UUID) rows.getFirst().get("document_id"))
                 : Optional.empty();
+    }
+
+    @Override
+    public List<ChunkHit> search(UUID courseId, float[] queryEmbedding, int limit) {
+        String vec = toPgVector(queryEmbedding);
+        return jdbc.query("""
+            select c.document_id, d.file_name, c.page_number, c.chunk_index, c.content,
+                   1 - (c.embedding <=> ?::vector) as similarity
+            from document_chunks c
+            join documents d on d.id = c.document_id
+            where c.course_id = ? and d.status = 'READY'
+            order by c.embedding <=> ?::vector
+            limit ?
+            """,
+                (rs, i) -> new ChunkHit(
+                        rs.getObject("document_id", UUID.class),
+                        rs.getString("file_name"),
+                        rs.getInt("page_number"),
+                        rs.getInt("chunk_index"),
+                        rs.getString("content"),
+                        rs.getDouble("similarity")),
+                vec, courseId, vec, limit);
+    }
+
+    @Override
+    public List<ChunkHit> findPage(UUID documentId, int pageNumber) {
+        return jdbc.query("""
+            select c.document_id, d.file_name, c.page_number, c.chunk_index, c.content
+            from document_chunks c
+            join documents d on d.id = c.document_id
+            where c.document_id = ? and c.page_number = ?
+            order by c.chunk_index
+            """,
+                (rs, i) -> new ChunkHit(
+                        rs.getObject("document_id", UUID.class),
+                        rs.getString("file_name"),
+                        rs.getInt("page_number"),
+                        rs.getInt("chunk_index"),
+                        rs.getString("content"),
+                        1.0),
+                documentId, pageNumber);
+    }
+
+    @Override
+    public int countPages(UUID documentId) {
+        Integer max = jdbc.queryForObject(
+                "select max(page_number) from document_chunks where document_id = ?", Integer.class, documentId);
+        return max == null ? 0 : max;
     }
 
     static String toPgVector(float[] v) {

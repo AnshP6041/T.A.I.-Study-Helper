@@ -13,7 +13,8 @@ export default function DocManagement() {
     const { viewerRef, inTabDocuments,
         addDocToTab, closeTab, changeActiveTab,
         loadAllDocs, unloadAllDocs, openDocuments,
-        err, setErr, setViewerReady } = useViewer();
+        err, setErr, setViewerReady,
+        openSource, onLayoutReady} = useViewer();
 
     const loadAllDocsRef = useRef(loadAllDocs);
     loadAllDocsRef.current = loadAllDocs;
@@ -94,6 +95,7 @@ export default function DocManagement() {
     const setupCustomOpenFile = async (registry) => {
         if (!registry) return;
         setViewerReady(true);
+        registry.getPlugin("scroll").provides().onLayoutReady(onLayoutReady);
 
         const commands = registry.getPlugin('commands').provides();
         const ui = registry.getPlugin("ui").provides();
@@ -198,11 +200,11 @@ export default function DocManagement() {
                     <ArrowLeft className="size-4" />
                 </button>
                 <div className="flex-1 flex overflow-x-auto bg-blue-50">
-                    {inTabDocuments.map((doc) => (
+                    {inTabDocuments.map((doc, index) => (
                         <div
                             key={doc.id}
                             title={doc.fileName}
-                            className={`flex items-center gap-2 px-4 border-r cursor-pointer shrink-0 ${selectedDocument?.id === doc.id ? "bg-gray-100" : "bg-white"}`}
+                            className={`flex items-center gap-2 px-4 border-l cursor-pointer shrink-0 ${selectedDocument?.id === doc.id ? "bg-blue-100" : "bg-blue-50"} ${index === inTabDocuments.length - 1 ? "border-r" : ""} border-black`}
                             onClick={() =>
                                 changeActiveTab(doc.id)
                             }>

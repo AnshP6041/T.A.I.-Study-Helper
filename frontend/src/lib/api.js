@@ -37,6 +37,7 @@ const messageResponseDtoToMessage = (dto) => {
         content: dto.content,
         documentIds: dto.documentIds ?? [],
         createdAt: dto.createdAt,
+        sources: dto.sources ?? []
     };
 }
 
@@ -251,7 +252,7 @@ export const sendMessage = async(convoId, content) => {
     }
     const dto = await res.json();
     return {
-        userMessage: messageResponseToMessage(dto.userMessage),
-        assistantMessage: messageResponseToMessage(dto.assistantMessage),
+        userMessage: messageResponseDtoToMessage(dto.userMessage),
+        assistantMessage: messageResponseDtoToMessage(dto.assistantMessage),
     };
 }

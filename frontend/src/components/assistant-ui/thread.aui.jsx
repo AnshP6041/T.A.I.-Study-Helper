@@ -137,6 +137,37 @@ const OpenSourcesButton = () => {
   );
 };
 
+const SourcesBar = () => {
+  const sources = useAuiState((s) => s.message.metadata.custom?.sources);
+  const { openSource } = useViewer();
+  const [index, setIndex] = useState(0);
+  if (!sources?.length) return null;
+
+  const i = Math.min(index, sources.length - 1);
+  const src = sources[i];
+  const step = (d) => setIndex((i + d + sources.length) % sources.length);
+
+  return (
+      <div className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
+        <TooltipIconButton tooltip="Previous source" disabled={sources.length < 2} onClick={() => step(-1)}>
+          <ChevronLeftIcon />
+        </TooltipIconButton>
+        <span className="tabular-nums">{i + 1}/{sources.length}</span>
+        <TooltipIconButton tooltip="Next source" disabled={sources.length < 2} onClick={() => step(1)}>
+          <ChevronRightIcon />
+        </TooltipIconButton>
+        <button
+            type="button"
+            onClick={() => openSource(src)}
+            title="Open this page"
+            className="min-w-0 truncate rounded-md bg-blue-100 px-2 py-1 text-foreground hover:bg-blue-200"
+        >
+          [{i + 1}] {src.fileName} · p.{src.pageNumber}
+        </button>
+      </div>
+  );
+};
+
 const ThreadHistorySkeleton = () => (
   <div
     data-slot="aui_thread-history-skeleton"
@@ -690,6 +721,7 @@ const AssistantMessage = () => {
           }}
         </MessagePrimitive.GroupedParts>
         <MessageError />
+        <SourcesBar />
       </div>
 
       <div

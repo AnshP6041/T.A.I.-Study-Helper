@@ -21,4 +21,6 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
     List<Document> findAllByDuplicateOfId(UUID duplicateOfId);
 
     List<Document> findAllByStatus(DocStatus status);
+
+    List<Document> findByCourseIdAndStatus(UUID courseId, DocStatus status);
 }

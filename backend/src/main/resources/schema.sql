@@ -21,3 +21,6 @@ alter table documents drop constraint if exists documents_status_check;
 alter table courses enable row level security;
 alter table documents enable row level security;
 alter table document_chunks enable row level security;
+alter table conversations enable row level security;
+alter table chat_messages enable row level security;
+alter table chat_message_sources enable row level security;

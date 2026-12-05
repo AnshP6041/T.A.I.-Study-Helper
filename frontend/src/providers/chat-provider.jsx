@@ -11,7 +11,7 @@ const convertMessage = (m) => ({
     role: m.role,
     content: [{ type: "text", text: m.content }],
     createdAt: new Date(m.createdAt),
-    metadata: { custom: { documentIds: m.documentIds ?? [] } },
+    metadata: { custom: { documentIds: m.documentIds ?? [], sources: m.sources ?? [] } },
 });
 
 const latestDocumentIds = (msgs) =>

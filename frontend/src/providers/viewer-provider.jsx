@@ -8,6 +8,8 @@ export function ViewerProvider({ children }) {
     const viewerRef = useRef(null);
     const pendingOpenRef = useRef(new Set());
     const pendingIdsRef = useRef([]);
+    const pendingPageRef = useRef(new Map());
+    const layoutReadyRef = useRef(null);
     const [err, setErr] = useState();
     const [inTabDocuments, setInTabDocuments] = useState([]);
     const [viewerReady, setViewerReady] = useState(false);
@@ -20,6 +22,31 @@ export function ViewerProvider({ children }) {
             .getPlugin("document-manager")
             .provides();
     };
+    const scrollTo = async (documentId, pageNumber) => {
+        const registry = await viewerRef.current?.registry;
+        registry?.getPlugin("scroll")?.provides()
+            .forDocument(documentId)
+            .scrollToPage({ pageNumber, behavior: "smooth" });
+    };
+    const openSource = async ({ documentId, pageNumber }) => {
+        const doc = documents.find((d) => d.id === documentId);
+        if (!doc) { setErr("That document has been deleted."); return; }
+
+        if (inTabDocuments.some((t) => t.id === documentId)) {
+            await changeActiveTab(documentId);
+            await scrollTo(documentId, pageNumber);
+        } else {
+            pendingPageRef.current.set(documentId, pageNumber);
+            await addDocToTab(doc);
+        }
+    };
+    layoutReadyRef.current = (e) => {
+        const page = pendingPageRef.current.get(e.documentId);
+        if (page == null) return;
+        pendingPageRef.current.delete(e.documentId);
+        scrollTo(e.documentId, page);
+    };
+    const onLayoutReady = useCallback((e) => layoutReadyRef.current(e), []);
     const addDocToTab = async (doc) => {
         const docMan = await getDocumentManager();
         if(!docMan) return;
@@ -143,7 +170,8 @@ export function ViewerProvider({ children }) {
             viewerRef, inTabDocuments,
             addDocToTab, closeTab, changeActiveTab,
             loadAllDocs, unloadAllDocs, openDocuments,
-            err, setErr, setViewerReady
+            err, setErr, setViewerReady,
+            openSource, onLayoutReady
         }}>
             {children}
         </ViewerContext.Provider>
