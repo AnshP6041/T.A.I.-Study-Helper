@@ -1,4 +1,6 @@
 package com.ansh.tai.domain;
 
-public record SendMessageRequest(String content) {
+import java.util.UUID;
+
+public record SendMessageRequest(String content, UUID documentId, Integer pageNumber) {
 }

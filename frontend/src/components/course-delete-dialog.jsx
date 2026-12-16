@@ -46,7 +46,7 @@ const DeleteCourseDialogue = ({course, isOpen, close}) => {
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && close()}>
-            <DialogContent className="sm:max-w-[425px] bg-black text-white">
+            <DialogContent className="dark sm:max-w-[425px] bg-black text-white">
                 <DialogHeader>
                     <DialogTitle>Delete Course</DialogTitle>
                 </DialogHeader>

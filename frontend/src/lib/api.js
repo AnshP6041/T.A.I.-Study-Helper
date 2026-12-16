@@ -239,13 +239,15 @@ export const listMessages = async(convoId) => {
     return dtos.map((dto) => messageResponseDtoToMessage(dto));
 }
 
-export const sendMessage = async(convoId, content) => {
+export const sendMessage = async(convoId, content, context) => {
     const res = await fetch(`/api/v1/conversations/${convoId}/messages`, {
         method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ content })
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            content,
+            documentId: context?.documentId ?? null,
+            pageNumber: context?.pageNumber ?? null,
+        }),
     });
     if(!res.ok) {
         throw new Error(await getMessage(res));

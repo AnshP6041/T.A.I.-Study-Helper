@@ -18,7 +18,7 @@ const latestDocumentIds = (msgs) =>
     [...msgs].reverse().find((m) => m.role === "assistant")?.documentIds ?? [];
 
 export function ChatProvider({ courseId, children }) {
-    const { openDocuments } = useViewer();
+    const { openDocuments, getActiveContext } = useViewer();
     const [conversations, setConversations] = useState([]);
     const [threadId, setThreadId] = useState(DRAFT_ID);
     const [messages, setMessages] = useState([]);
@@ -64,7 +64,7 @@ export function ChatProvider({ courseId, children }) {
                 setThreadId(conv.id);
                 conversationId = conv.id;
             }
-            const { userMessage, assistantMessage } = await api.sendMessage(conversationId, text);
+            const { userMessage, assistantMessage } = await api.sendMessage(conversationId, text, getActiveContext());
             setMessages((prev) => [...prev.filter((m) => m.id !== tempId), userMessage, assistantMessage]);
         } catch (e) {
             setMessages((prev) => prev.filter((m) => m.id !== tempId));
@@ -72,7 +72,7 @@ export function ChatProvider({ courseId, children }) {
         } finally {
             setIsRunning(false);
         }
-    }, [threadId, courseId]);
+    }, [threadId, courseId, getActiveContext]);
 
     const threadList = useMemo(() => ({
         threadId,

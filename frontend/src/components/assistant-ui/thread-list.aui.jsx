@@ -38,7 +38,7 @@ export const ThreadList = () => {
     <ThreadListRoot>
       <ThreadListNew />
       {hasThreads && (
-        <ThreadListSearch value={search} onValueChange={setSearch} />
+        <ThreadListSearch value={search} onValueChange={setSearch} className="bg-blue-100"/>
       )}
       <ThreadListItems searchQuery={hasThreads ? search : ""} />
     </ThreadListRoot>

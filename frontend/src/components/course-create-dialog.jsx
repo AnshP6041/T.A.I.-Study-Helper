@@ -62,7 +62,7 @@ const CreateCourseDialogue = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && close()}>
-      <DialogContent className="sm:max-w-[425px] bg-black text-white">
+      <DialogContent className="dark sm:max-w-[425px] bg-black text-white">
         <DialogHeader>
           <DialogTitle>Create a New Course</DialogTitle>
         </DialogHeader>
@@ -96,9 +96,12 @@ const CreateCourseDialogue = ({
                     data-testid="button-open-color-picker"
                     variant="outline"
                     id="color"
-                    className={`w-48 justify-between font-normal bg-[${color}]`}
+                    className={`w-48 justify-between font-normal`}
                   >
-                    {color}
+                    <span className="flex items-center gap-2">
+                      <span className="size-4 rounded-sm border" style={{ backgroundColor: color }} />
+                      {color}
+                    </span>
                     <ChevronDownIcon />
                   </Button>
                 </PopoverTrigger>
@@ -108,7 +111,7 @@ const CreateCourseDialogue = ({
                 >
                   <HexColorPicker
                     color={color}
-                    onChange={(col) => {setColor(col.hex)}}
+                    onChange={setColor}
                   />
                 </PopoverContent>
               </Popover>

@@ -13,6 +13,22 @@ export function ViewerProvider({ children }) {
     const [err, setErr] = useState();
     const [inTabDocuments, setInTabDocuments] = useState([]);
     const [viewerReady, setViewerReady] = useState(false);
+    const pageByDocRef = useRef(new Map());
+    const selectedDocRef = useRef(null);
+    selectedDocRef.current = selectedDocument;
+
+    const onPageChange = useCallback((e) => {
+        pageByDocRef.current.set(e.documentId, e.pageNumber);
+    }, []);
+
+    const getActiveContext = useCallback(() => {
+        const doc = selectedDocRef.current;
+        if (!doc) return null;
+        return {
+            documentId: doc.status === "DUPLICATE" && doc.duplicateOfId ? doc.duplicateOfId : doc.id,
+            pageNumber: pageByDocRef.current.get(doc.id) ?? 1,
+        };
+    }, []);
 
     const getDocumentManager = async () => {
         const registry = await viewerRef.current?.registry;
@@ -78,6 +94,7 @@ export function ViewerProvider({ children }) {
         const doc = inTabDocuments.find((d) => d.id === docId);
         if (!doc) return;
         await docMan.closeDocument(docId);
+        pageByDocRef.current.delete(docId);
 
         setInTabDocuments((current) =>
             current.filter(
@@ -99,7 +116,6 @@ export function ViewerProvider({ children }) {
             } else {
                 selectDocument(undefined);
             }
-
         }
     };
 
@@ -171,7 +187,8 @@ export function ViewerProvider({ children }) {
             addDocToTab, closeTab, changeActiveTab,
             loadAllDocs, unloadAllDocs, openDocuments,
             err, setErr, setViewerReady,
-            openSource, onLayoutReady
+            openSource, onLayoutReady,
+            onPageChange, getActiveContext
         }}>
             {children}
         </ViewerContext.Provider>

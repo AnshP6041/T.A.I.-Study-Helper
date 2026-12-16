@@ -71,7 +71,7 @@ public class ConversationController {
         if (req.content() == null || req.content().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message can't be empty");
         }
-        ChatMessage[] pair = chat.send(id, req.content().strip());
+        ChatMessage[] pair = chat.send(id, req.content().strip(), req.documentId(), req.pageNumber());
         return ResponseEntity.ok(new SendMessageResponse(map.toDto(pair[0]), map.toDto(pair[1])));
     }
 }

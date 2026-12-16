@@ -39,6 +39,11 @@ public class ChatServiceImpl implements ChatService {
     private static String normalize(String s) {
         return s.toLowerCase().replaceAll("\\.(pdf|pptx)$", "").replaceAll("[^a-z0-9]+", " ").strip();
     }
+    private static final Set<String> NAME_STOPWORDS =
+            Set.of("the", "of", "a", "an", "and", "to", "in", "for", "on", "copy");
+    private static final Pattern THIS_PAGE = Pattern.compile(
+            "\\b(this|current|the open)\\s+(page|slide)\\b|\\bhere\\b|\\bthis (diagram|figure|table|part|section)\\b",
+            Pattern.CASE_INSENSITIVE);
 
 
     private record PageSource(UUID documentId, String fileName, int pageNumber, String content) {}
@@ -68,14 +73,41 @@ public class ChatServiceImpl implements ChatService {
         return messageRepo.findByConversation_IdOrderByCreatedAtAsc(conversationId);
     }
 
+    private static Set<String> nameTokens(String s) {
+        String n = normalize(s);
+        Set<String> out = new HashSet<>(Arrays.asList(n.split(" ")));
+        out.addAll(Arrays.asList(n.replaceAll("([a-z]+) (\\d+)", "$1$2").split(" ")));
+        out.removeIf(t -> t.length() < 2 || NAME_STOPWORDS.contains(t));
+        return out;
+    }
+
+    private Optional<Document> matchDocument(UUID courseId, String question, List<ChunkHit> rawHits) {
+        Set<String> q = nameTokens(question);
+        Set<UUID> inSearch = rawHits.stream().map(ChunkHit::documentId).collect(Collectors.toSet());
+
+        Document best = null;
+        double bestScore = 0;
+        for (Document d : docRepo.findByCourseIdAndStatus(courseId, DocStatus.READY)) {
+            Set<String> name = nameTokens(d.getFileName());
+            if (name.isEmpty()) continue;
+            double score = (double) name.stream().filter(q::contains).count() / name.size();
+            boolean better = score > bestScore
+                    || (score == bestScore && best != null && inSearch.contains(d.getId()) && !inSearch.contains(best.getId()));
+            if (better) { best = d; bestScore = score; }
+        }
+        return bestScore >= 0.5 ? Optional.of(best) : Optional.empty();
+    }
+
     @Override
-    public ChatMessage[] send(UUID conversationId, String content) {
+    public ChatMessage[] send(UUID conversationId, String content, UUID activeDocId, Integer activePage) {
         Conversation conv = conversationRepo.findById(conversationId)
                 .orElseThrow(() -> new ConversationNotFoundException(conversationId));
         UUID courseId = conv.getCourse().getId();
 
-        List<ChunkHit> searchHits = retrieve(courseId, content);
-        ExplicitPages explicit = explicitPages(courseId, content, searchHits);
+        List<ChunkHit> rawHits = retrieve(courseId, content);
+        List<ChunkHit> searchHits = rawHits.stream()
+                .filter(h -> h.similarity() >= MIN_SIMILARITY).toList();
+        ExplicitPages explicit = explicitPages(courseId, content, rawHits, activeDocId, activePage);
 
         List<ChunkHit> combined = new ArrayList<>(explicit.hits());
         combined.addAll(searchHits);
@@ -161,6 +193,7 @@ public class ChatServiceImpl implements ChatService {
             Answer ONLY from the course materials below. Each source is one page of a course document.
             Cite every claim with the source number in square brackets, like [1] or [2].
             If the materials don't cover the question, say so plainly and don't answer from outside knowledge.
+            Students often type quickly; interpret typos and shorthand charitably using the page content.
             Be clear and concise, and explain things the way a good TA would.
             
             Sources are retrieved fresh for each question, so earlier answers in this conversation
@@ -208,16 +241,21 @@ public class ChatServiceImpl implements ChatService {
         static final ExplicitPages NONE = new ExplicitPages(List.of(), "");
     }
 
-    private ExplicitPages explicitPages(UUID courseId, String question, List<ChunkHit> searchHits) {
+    private ExplicitPages explicitPages(UUID courseId, String question, List<ChunkHit> rawHits,
+                                        UUID activeDocId, Integer activePage) {
+        Optional<Document> active = (activeDocId == null || activePage == null) ? Optional.empty()
+                : docRepo.findByCourseIdAndStatus(courseId, DocStatus.READY).stream()
+                .filter(d -> d.getId().equals(activeDocId)).findFirst();
+
         List<Integer> requested = parsePageNumbers(question);
+        boolean deictic = requested.isEmpty() && active.isPresent() && THIS_PAGE.matcher(question).find();
+        if (deictic) requested = List.of(activePage);
         if (requested.isEmpty()) return ExplicitPages.NONE;
 
-        String q = " " + normalize(question) + " ";
-        Optional<Document> named = docRepo.findByCourseIdAndStatus(courseId, DocStatus.READY).stream()
-                .filter(d -> q.contains(" " + normalize(d.getFileName()) + " "))
-                .max(Comparator.comparingInt(d -> d.getFileName().length()));
+        Optional<Document> named = deictic ? active : matchDocument(courseId, question, rawHits);
         UUID documentId = named.map(Document::getId)
-                .orElse(searchHits.isEmpty() ? null : searchHits.getFirst().documentId());
+                .or(() -> active.map(Document::getId))   // "explain page 5" defaults to the open doc
+                .orElse(rawHits.isEmpty() ? null : rawHits.getFirst().documentId());
         if (documentId == null) {
             return new ExplicitPages(List.of(),
                     "The student asked about specific pages but didn't name a document you could find. Ask which document they mean.");
@@ -240,10 +278,10 @@ public class ChatServiceImpl implements ChatService {
         StringBuilder note = new StringBuilder("The student asked about pages ")
                 .append(wanted).append(" of ").append(fileName)
                 .append(" (it has ").append(pageCount).append(" pages).");
+        if (deictic) note.append(" The student is currently viewing this page, so \"this page\" or \"this slide\" refers to it.");
         if (!missing.isEmpty()) note.append(" No content exists for pages ").append(missing)
                 .append(", so say so instead of guessing.");
-        if (truncated) note.append(" They asked for more pages than can be covered at once; explain these first ")
-                .append("and tell them to ask about the rest next.");
+        if (truncated) note.append(" They asked for more pages than can be covered at once; explain these first and tell them to ask about the rest next.");
         return new ExplicitPages(hits, note.toString());
     }
 }

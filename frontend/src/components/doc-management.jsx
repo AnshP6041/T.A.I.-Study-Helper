@@ -14,7 +14,8 @@ export default function DocManagement() {
         addDocToTab, closeTab, changeActiveTab,
         loadAllDocs, unloadAllDocs, openDocuments,
         err, setErr, setViewerReady,
-        openSource, onLayoutReady} = useViewer();
+        openSource, onLayoutReady,
+        onPageChange} = useViewer();
 
     const loadAllDocsRef = useRef(loadAllDocs);
     loadAllDocsRef.current = loadAllDocs;
@@ -95,7 +96,9 @@ export default function DocManagement() {
     const setupCustomOpenFile = async (registry) => {
         if (!registry) return;
         setViewerReady(true);
-        registry.getPlugin("scroll").provides().onLayoutReady(onLayoutReady);
+        const scroll = registry.getPlugin("scroll").provides();
+        scroll.onLayoutReady(onLayoutReady);
+        scroll.onPageChange((e) => { onPageChange(e); });
 
         const commands = registry.getPlugin('commands').provides();
         const ui = registry.getPlugin("ui").provides();
